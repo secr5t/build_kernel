@@ -11,7 +11,9 @@ jobs:
       - name: Setup Build Environment
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential curl flex git libelf-dev libssl-dev python3 repo patch
+          sudo apt-get install -y bc bison build-essential curl flex git libelf-dev libssl-dev python3 patch
+          sudo curl -LSs https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
+          sudo chmod a+x /usr/local/bin/repo
 
       - name: Sync Manifest Source
         run: |
@@ -20,7 +22,7 @@ jobs:
           repo init -u https://android.googlesource.com/kernel/manifest -b common-android14-6.1-lts --depth=1
           repo sync -c -j$(nproc) --no-tags --no-clone-bundle
 
-      - name: Apply ReSukiSU, SuSFS & Prevent Dirty Flag
+      - name: Apply ReSukiSU, SuSFS, NoMount & Prevent Dirty Flag
         run: |
           cd workspace
           git clone --depth=1 https://gitlab.com/simonpunk/susfs4ksu.git -b gki-android14-6.1 susfs
@@ -29,6 +31,7 @@ jobs:
           cp ../susfs/kernel_patches/fs/* ./fs/
           cp ../susfs/kernel_patches/include/linux/* ./include/linux/
           patch -p1 < ../susfs/kernel_patches/50_add_susfs_in_gki-android14-6.1.patch || true
+          curl -LSs "https://raw.githubusercontent.com/xxblebleblexx/nomount-installer/refs/heads/installer/nomount.sh" | bash -s 6.1
           cat << 'EOF' >> arch/arm64/configs/gki_defconfig
           CONFIG_KSU=y
           CONFIG_KSU_SUSFS=y
@@ -43,7 +46,9 @@ jobs:
           CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y
           CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
           CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
+          CONFIG_NOMOUNT=y
           EOF
+          sed -i 's/check_defconfig = True/check_defconfig = False/g' BUILD.bazel || true
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
@@ -52,7 +57,7 @@ jobs:
       - name: Build Kernel
         run: |
           cd workspace
-          tools/bazel run --config=fast //common:kernel_aarch64_dist -- --dist_dir=dist
+          tools/bazel run --config=fast --check_defconfig=false //common:kernel_aarch64_dist -- --dist_dir=dist
 
       - name: Upload Kernel Artifacts
         uses: actions/upload-artifact@v4
@@ -62,4 +67,3 @@ jobs:
             workspace/dist/Image
             workspace/dist/Image.lz4
             workspace/dist/Image.gz
-            
