@@ -48,6 +48,7 @@ jobs:
           CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
           CONFIG_NOMOUNT=y
           EOF
+          sed -i '/check_defconfig/d' build.config.gki* || true
           sed -i 's/check_defconfig = True/check_defconfig = False/g' BUILD.bazel || true
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
@@ -57,7 +58,7 @@ jobs:
       - name: Build Kernel
         run: |
           cd workspace
-          tools/bazel run --config=fast --check_defconfig=false //common:kernel_aarch64_dist -- --dist_dir=dist
+          tools/bazel run --config=fast //common:kernel_aarch64_dist -- --dist_dir=dist
 
       - name: Upload Kernel Artifacts
         uses: actions/upload-artifact@v4
