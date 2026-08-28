@@ -1,69 +1,27 @@
-name: Build GKI Kernel
+name: CI
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  build:
+  build-kernel:
+    name: Build Kernel
     runs-on: ubuntu-22.04
-    permissions:
-      contents: write
-
     steps:
-      
-      - name: Setup Tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y git curl python3 bc bison flex libssl-dev zip tar cpio
-          sudo curl -s https://storage.googleapis.com/git-repo-downloads/repo > /usr/local/bin/repo
-          sudo chmod a+x /usr/local/bin/repo
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Swap Space
-        uses: pierotofy/set-swap-space@master
+      - name: Build
+        uses: dabao1955/kernel_build_action@main
         with:
-          swap-size-gb: 15
-
-      - name: Sync Source
-        run: |
-          mkdir gki-kernel
-          cd gki-kernel
-          repo init -u https://android.googlesource.com/kernel/manifest -b common-android12-5.10-lts --depth=1
-          repo sync -c -j$(nproc --all) --no-clone-bundle --no-tags
-
-      - name: Build Kernel
-        run: |
-          cd gki-kernel
-          BUILD_CONFIG=common/build.config.gki.aarch64 build/build.sh
-
-      - name: Package AnyKernel3
-        run: |
-          SUBLEVEL=$(grep "^SUBLEVEL =" gki-kernel/common/Makefile | tr -d ' ' | cut -d= -f2)
-          IMAGE_PATH=$(find gki-kernel/out -name Image -type f | head -n 1)
-
-          if [ -z "$IMAGE_PATH" ]; then
-            exit 1
-          fi
-
-          cp "$IMAGE_PATH" anykernel3/Image
-
-          cd anykernel3
-          ZIP_NAME="AK3-5.10.${SUBLEVEL}.zip"
-          zip -r9 "../${ZIP_NAME}" * -x .git .gitignore README.md
-          cd ..
-
-          echo "ZIP_NAME=${ZIP_NAME}" >> $GITHUB_ENV
-          echo "SUBLEVEL=${SUBLEVEL}" >> $GITHUB_ENV
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: ${{ env.ZIP_NAME }}
-          tag_name: android12-5.10.${{ env.SUBLEVEL }}
-          name: GKI Kernel 5.10.${{ env.SUBLEVEL }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          kernel-url: https://github.com/KrutosVIP/generic_kernel_mediatek_alps
+          kernel-branch: 4.19.191_mt6765
+          config: gki_defconfig
+          arch: arm64
+          aosp-gcc: true
+          aosp-clang: true
+          android-version: 11
+          aosp-clang-version: r383902
+          anykernel3: true
+          release: true
+          access-token: ${{ secrets.GITHUB_TOKEN }}
